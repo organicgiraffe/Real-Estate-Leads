@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Real Estate Lead Finder</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="search-panel" aria-labelledby="app-title">
+        <div class="brand-row">
+          <div class="brand-mark" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <div>
+            <p class="eyebrow">Lead filter</p>
+            <h1 id="app-title">Florida lead finder</h1>
+          </div>
+        </div>
+
+        <div class="tab-switcher" role="tablist" aria-label="Lead source">
+          <button type="button" class="tab-button active" id="mls-tab" role="tab" aria-selected="true" aria-controls="mls-pane" data-tab="mls">Stellar MLS</button>
+          <button type="button" class="tab-button" id="auction-tab" role="tab" aria-selected="false" aria-controls="auction-pane" data-tab="auction">Auctions / foreclosures</button>
+        </div>
+
+        <form id="lead-form" class="lead-form tab-pane active" role="tabpanel" aria-labelledby="mls-tab" data-pane="mls">
+          <div class="step active" data-step="1">
+            <label for="zip-code">ZIP code</label>
+            <div class="input-row">
+              <input id="zip-code" name="zipCode" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" placeholder="33131" required>
+              <button type="button" id="continue-button">Continue</button>
+            </div>
+            <p class="field-note">Enter a 5-digit ZIP to choose the market.</p>
+          </div>
+
+          <div class="step" data-step="2">
+            <fieldset class="lead-type-fieldset">
+              <legend>Lead lists</legend>
+              <label class="check-card">
+                <input type="checkbox" name="leadType" value="expired" checked>
+                <span>
+                  <strong>Expired, no sale</strong>
+                  <small>Status expired with no sale date or sale price.</small>
+                </span>
+              </label>
+              <label class="check-card">
+                <input type="checkbox" name="leadType" value="auction">
+                <span>
+                  <strong>Auction</strong>
+                  <small>Status or lead type marked auction.</small>
+                </span>
+              </label>
+              <label class="check-card">
+                <input type="checkbox" name="leadType" value="foreclosure">
+                <span>
+                  <strong>Foreclosure</strong>
+                  <small>Status or lead type marked foreclosure/pre-foreclosure.</small>
+                </span>
+              </label>
+            </fieldset>
+            <div class="date-grid">
+              <div>
+                <label for="start-date">From</label>
+                <input id="start-date" name="startDate" type="date" required>
+              </div>
+              <div>
+                <label for="end-date">To</label>
+                <input id="end-date" name="endDate" type="date" required>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="button" class="ghost-button" id="back-button">Back</button>
+              <button type="submit">Find leads</button>
+            </div>
+          </div>
+        </form>
+
+        <form id="auction-form" class="lead-form tab-pane" role="tabpanel" aria-labelledby="auction-tab" data-pane="auction" hidden>
+          <label for="auction-zip-code">ZIP code</label>
+          <div class="input-row">
+            <input id="auction-zip-code" name="auctionZipCode" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" placeholder="Optional">
+            <button type="submit">Find auctions</button>
+          </div>
+          <div class="market-presets" aria-label="Quick markets">
+            <button type="button" class="active" data-market="hillsborough">Tampa</button>
+            <button type="button" data-market="pinellas">St. Pete</button>
+            <button type="button" data-market="sarasota">Sarasota</button>
+            <button type="button" data-market="manatee">Bradenton</button>
+            <button type="button" data-market="venice">Venice</button>
+            <button type="button" data-market="naples">Naples</button>
+          </div>
+          <p class="field-note" id="auction-market-note">Searching all mapped Hillsborough ZIP codes. Enter a ZIP only to narrow the search.</p>
+
+          <fieldset class="lead-type-fieldset compact-fieldset">
+            <legend>Public record lists</legend>
+            <label class="check-card">
+              <input type="checkbox" name="publicLeadType" value="auction" checked>
+              <span>
+                <strong>Foreclosure auction</strong>
+                <small>County clerk sale calendars and RealAuction-style sources.</small>
+              </span>
+            </label>
+            <label class="check-card">
+              <input type="checkbox" name="publicLeadType" value="foreclosure" checked>
+              <span>
+                <strong>Foreclosure filing</strong>
+                <small>Public court-record foreclosure signals when available.</small>
+              </span>
+            </label>
+          </fieldset>
+
+          <div class="date-grid">
+            <div>
+              <label for="auction-start-date">From</label>
+              <input id="auction-start-date" name="auctionStartDate" type="date" required>
+            </div>
+            <div>
+              <label for="auction-end-date">To</label>
+              <input id="auction-end-date" name="auctionEndDate" type="date" required>
+            </div>
+          </div>
+
+          <fieldset class="offer-model-fieldset">
+            <legend>Best price model</legend>
+            <div class="date-grid">
+              <div>
+                <label for="max-arv-percent">Max % of ARV</label>
+                <input id="max-arv-percent" name="maxArvPercent" type="number" min="1" max="100" step="1" value="70">
+              </div>
+              <div>
+                <label for="rehab-budget">Renovation budget</label>
+                <input id="rehab-budget" name="rehabBudget" type="number" min="0" step="1000" value="60000">
+              </div>
+            </div>
+            <p class="field-note">Best price = after-repair comp value x max % of ARV - renovation budget.</p>
+          </fieldset>
+        </form>
+
+        <div class="source-box" data-source-box="mls">
+          <div>
+            <h2>Stellar data source</h2>
+            <p id="source-status">Run the local server with Stellar MLS Grid or Bridge API credentials to fetch live leads.</p>
+          </div>
+        </div>
+
+        <div class="source-box" data-source-box="auction" hidden>
+          <div>
+            <h2>Public auction source</h2>
+            <p id="auction-source-status">The server maps Florida ZIPs to county foreclosure auction sources and returns matching sale-calendar records.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="results-panel" aria-live="polite">
+        <div class="results-header">
+          <div>
+            <p class="eyebrow">Filtered results</p>
+            <h2 id="result-title">Waiting for search criteria</h2>
+          </div>
+          <button class="ghost-button" id="export-button" type="button" disabled>Export CSV</button>
+        </div>
+
+        <div class="summary-grid" id="summary-grid">
+          <article>
+            <strong id="match-count">0</strong>
+            <span>Matched leads</span>
+          </article>
+          <article>
+            <strong id="median-days">0</strong>
+            <span>Median days old</span>
+          </article>
+          <article>
+            <strong id="data-count">8</strong>
+            <span id="data-count-label">Listings loaded</span>
+          </article>
+        </div>
+
+        <div class="empty-state" id="empty-state">
+          <h3>Choose a tab, enter a ZIP code, then select a date range.</h3>
+          <p>Stellar MLS handles expired listing leads. Auctions / foreclosures uses public county sale-calendar sources.</p>
+        </div>
+
+        <div class="table-wrap" id="table-wrap" hidden>
+          <table>
+            <thead>
+              <tr>
+                <th><button type="button" class="sort-button" data-sort-key="address">Address</button></th>
+                <th><button type="button" class="sort-button" data-sort-key="leadDate">Lead date</button></th>
+                <th><button type="button" class="sort-button" data-sort-key="type">Type</button></th>
+                <th><button type="button" class="sort-button" data-sort-key="amount" id="amount-column-header">Amount</button></th>
+                <th><button type="button" class="sort-button" data-sort-key="assessed" id="assessed-column-header">Assessed</button></th>
+                <th><button type="button" class="sort-button" data-sort-key="bestPrice" id="best-price-column-header">Best price</button></th>
+                <th><button type="button" class="sort-button" data-sort-key="owner" id="owner-column-header">Owner</button></th>
+                <th><button type="button" class="sort-button" data-sort-key="contact">Contact</button></th>
+              </tr>
+            </thead>
+            <tbody id="results-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <script src="./app.js" defer></script>
+    <script type="module" src="./motion-enhancements.js"></script>
+  </body>
+</html>
