@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Social Media · Real Estate Leads</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    /* ── Social-page extras ───────────────────────────────────────────── */
+    .social-shell {
+      width: min(1200px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 24px 0 60px;
+    }
+
+    .social-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 32px;
+    }
+    .social-header h1 { margin: 0; font-size: 1.5rem; font-weight: 700; color: var(--ink-strong); }
+    .social-header p { margin: 4px 0 0; font-size: 0.875rem; color: var(--muted); }
+    .back-link {
+      font-size: 0.8125rem; color: var(--accent); text-decoration: none; font-weight: 500;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .back-link:hover { color: var(--accent-dark); }
+
+    /* ── Phase cards ───────────────────────────────────────────────────── */
+    .phase { display: none; }
+    .phase.active { display: block; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    /* ── Upload drop zone ──────────────────────────────────────────────── */
+    .drop-zone {
+      border: 2px dashed var(--line-strong);
+      border-radius: 12px;
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      background: var(--soft);
+      position: relative;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .drop-zone .dz-icon { font-size: 2.5rem; margin-bottom: 12px; }
+    .drop-zone h3 { margin: 0 0 6px; font-size: 1.125rem; color: var(--ink-strong); }
+    .drop-zone p { margin: 0; font-size: 0.875rem; color: var(--muted); }
+    .drop-zone.has-file { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone.has-file .dz-icon::after { content: ' ✓'; font-size: 1rem; color: var(--accent); }
+    .file-name { margin-top: 10px; font-size: 0.8125rem; font-weight: 600; color: var(--accent); }
+
+    /* ── Content type grid ─────────────────────────────────────────────── */
+    .type-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 24px 0; }
+    .type-card {
+      border: 2px solid var(--line);
+      border-radius: 12px;
+      padding: 16px 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      background: var(--soft);
+    }
+    .type-card input { display: none; }
+    .type-card:has(input:checked), .type-card.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .type-card .tc-icon { font-size: 1.75rem; display: block; margin-bottom: 6px; }
+    .type-card .tc-label { font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+
+    /* ── Detail fields ─────────────────────────────────────────────────── */
+    .detail-fields { display: none; }
+    .detail-fields.visible { display: block; }
+    .field-group { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .field-group.full { grid-template-columns: 1fr; }
+    label.field-label { font-size: 0.8125rem; font-weight: 600; color: var(--muted); display: block; margin-bottom: 4px; }
+    input.field-input, textarea.field-input {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
+      background: var(--field); color: var(--ink); font-size: 0.9375rem; transition: border-color 0.15s;
+      box-sizing: border-box;
+    }
+    input.field-input:focus, textarea.field-input:focus { outline: none; border-color: var(--accent); }
+    textarea.field-input { resize: vertical; min-height: 72px; }
+    .section-title { font-size: 0.875rem; font-weight: 700; color: var(--ink); margin: 0 0 14px; }
+
+    /* ── Process button ────────────────────────────────────────────────── */
+    .btn-primary {
+      display: block; width: 100%; padding: 14px;
+      background: var(--accent); color: #fff; border: none; border-radius: 10px;
+      font-size: 1rem; font-weight: 700; cursor: pointer; transition: background 0.15s;
+      margin-top: 24px;
+    }
+    .btn-primary:hover { background: var(--accent-dark); }
+    .btn-primary:disabled { background: var(--muted); cursor: not-allowed; }
+
+    .btn-secondary {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 10px 18px; background: var(--soft); color: var(--ink);
+      border: 1px solid var(--line); border-radius: 8px;
+      font-size: 0.875rem; font-weight: 600; cursor: pointer; text-decoration: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .btn-secondary:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+    /* ── Processing progress ───────────────────────────────────────────── */
+    .processing-card { max-width: 600px; margin: 0 auto; text-align: center; }
+    .processing-card h2 { margin: 0 0 8px; font-size: 1.375rem; }
+    .processing-card .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 32px; }
+
+    .steps-list { list-style: none; padding: 0; margin: 0 0 28px; text-align: left; }
+    .steps-list li {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 0.9rem;
+    }
+    .steps-list li:last-child { border-bottom: none; }
+    .step-icon { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; flex-shrink: 0; }
+    .step-icon.done { background: var(--accent); color: #fff; }
+    .step-icon.active { background: var(--gold); color: var(--ink-strong); animation: pulse 1.4s ease-in-out infinite; }
+    .step-icon.pending { background: var(--soft); color: var(--muted); border: 1px solid var(--line); }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
+
+    .progress-track { height: 6px; background: var(--soft); border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--gold)); border-radius: 99px; transition: width 0.5s ease; }
+    .progress-label { font-size: 0.8125rem; color: var(--muted); margin-top: 8px; }
+
+    /* ── Review phase layout ───────────────────────────────────────────── */
+    .review-grid { display: grid; grid-template-columns: 300px 1fr; gap: 24px; align-items: start; }
+    @media (max-width: 800px) { .review-grid { grid-template-columns: 1fr; } }
+
+    .video-preview-col {}
+    .video-preview-col video { width: 100%; border-radius: 10px; display: block; background: #000; }
+    .video-label { font-size: 0.75rem; color: var(--muted); text-align: center; margin-top: 6px; }
+
+    .transcript-toggle {
+      width: 100%; text-align: left; padding: 10px 14px;
+      background: var(--soft); border: 1px solid var(--line); border-radius: 8px;
+      font-size: 0.8125rem; font-weight: 600; color: var(--ink); cursor: pointer;
+      margin-top: 12px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .transcript-toggle:hover { border-color: var(--accent); }
+    .transcript-body { display: none; font-size: 0.8125rem; color: var(--muted); padding: 10px 14px; border: 1px solid var(--line); border-top: none; border-radius: 0 0 8px 8px; max-height: 180px; overflow-y: auto; line-height: 1.6; }
+    .transcript-body.open { display: block; }
+
+    .download-links { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+    .download-links a { font-size: 0.8125rem; }
+
+    /* ── Platform tabs ─────────────────────────────────────────────────── */
+    .platform-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 20px; }
+    .ptab {
+      padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line);
+      background: var(--soft); color: var(--muted); font-size: 0.8125rem; font-weight: 600;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .ptab.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .ptab:hover:not(.active) { border-color: var(--accent); color: var(--accent); }
+
+    .ptab-content { display: none; }
+    .ptab-content.active { display: block; }
+
+    .copy-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .copy-row .section-title { margin: 0; }
+    .copy-btn { font-size: 0.75rem; color: var(--accent); background: none; border: none; cursor: pointer; font-weight: 600; padding: 2px 6px; border-radius: 4px; }
+    .copy-btn:hover { background: var(--accent-soft); }
+
+    .hashtag-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .hashtag-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 10px; background: var(--accent-soft); color: var(--accent);
+      border-radius: 99px; font-size: 0.75rem; font-weight: 600;
+    }
+
+    /* ── Post panel ────────────────────────────────────────────────────── */
+    .post-panel { border-top: 1px solid var(--line); margin-top: 28px; padding-top: 24px; }
+    .platform-toggles { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 20px; }
+    .platform-toggle {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 14px; border: 2px solid var(--line); border-radius: 99px;
+      cursor: pointer; font-size: 0.875rem; font-weight: 600; transition: all 0.15s;
+      user-select: none;
+    }
+    .platform-toggle input { display: none; }
+    .platform-toggle:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .platform-toggle .pt-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .pt-dot.tiktok { background: #69c9d0; }
+    .pt-dot.ig { background: #e1306c; }
+    .pt-dot.yt { background: #ff0000; }
+    .pt-dot.fb { background: #1877f2; }
+
+    .post-results { margin-top: 16px; }
+    .post-result-row {
+      display: flex; align-items: center; gap: 10px; padding: 8px 14px;
+      border-radius: 8px; font-size: 0.875rem; margin-bottom: 6px;
+    }
+    .post-result-row.success { background: #ecfdf5; color: #065f46; }
+    .post-result-row.error { background: #fef2f2; color: #991b1b; }
+    .post-result-row.pending { background: var(--soft); color: var(--muted); }
+
+    .note-box {
+      background: #fffbeb; border: 1px solid var(--gold); border-radius: 8px;
+      padding: 12px 16px; font-size: 0.8125rem; color: #92400e; margin-top: 16px;
+    }
+
+    /* ── Error state ───────────────────────────────────────────────────── */
+    .error-card { max-width: 560px; margin: 0 auto; text-align: center; }
+    .error-icon { font-size: 2.5rem; margin-bottom: 16px; }
+    .error-card h2 { color: #991b1b; margin: 0 0 8px; }
+    .error-card pre { background: var(--soft); border-radius: 8px; padding: 12px; font-size: 0.8125rem; text-align: left; overflow-x: auto; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+<div class="social-shell">
+
+  <div class="social-header">
+    <div>
+      <h1>Social Media Automation</h1>
+      <p>Real estate · Golf · Lifestyle — process once, post everywhere</p>
+    </div>
+    <a href="/" class="back-link">← Lead Finder</a>
+  </div>
+
+  <!-- ── Phase 1: Upload ─────────────────────────────────────────── -->
+  <div id="phase-upload" class="phase active">
+    <div class="card">
+
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="videoInput" accept="video/*" />
+        <div class="dz-icon" id="dzIcon">🎬</div>
+        <h3>Drop your raw video here</h3>
+        <p>or click to browse · MP4, MOV, AVI, MKV</p>
+        <div class="file-name" id="fileName" hidden></div>
+      </div>
+
+      <div style="margin-top: 28px;">
+        <p class="section-title">Content Type</p>
+        <div class="type-grid">
+          <label class="type-card" id="tc-property">
+            <input type="radio" name="contentType" value="property" checked />
+            <span class="tc-icon">🏠</span>
+            <span class="tc-label">Property Tour</span>
+          </label>
+          <label class="type-card" id="tc-golf">
+            <input type="radio" name="contentType" value="golf" />
+            <span class="tc-icon">⛳</span>
+            <span class="tc-label">Golf</span>
+          </label>
+          <label class="type-card" id="tc-lifestyle">
+            <input type="radio" name="contentType" value="lifestyle" />
+            <span class="tc-icon">🌴</span>
+            <span class="tc-label">Lifestyle</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Property details -->
+      <div class="detail-fields visible" id="fields-property">
+        <p class="section-title">Property Details <span style="color:var(--muted);font-weight:400">(optional — helps AI write better captions)</span></p>
+        <div class="field-group">
+          <div>
+            <label class="field-label">Address / Neighborhood</label>
+            <input class="field-input" id="prop-address" placeholder="123 Palm Dr, Naples FL" />
+          </div>
+          <div>
+            <label class="field-label">Asking Price</label>
+            <input class="field-input" id="prop-price" placeholder="$1,200,000" />
+          </div>
+        </div>
+        <div class="field-group">
+          <div>
+            <label class="field-label">Bedrooms</label>
+            <input class="field-input" id="prop-beds" placeholder="4" />
+          </div>
+          <div>
+            <label class="field-label">Bathrooms</label>
+            <input class="field-input" id="prop-baths" placeholder="3.5" />
+          </div>
+        </div>
+        <div class="field-group full">
+          <label class="field-label">Key Features (pool, golf views, dock, etc.)</label>
+          <input class="field-input" id="prop-features" placeholder="Private pool, golf course views, 3-car garage, corner lot" />
+        </div>
+      </div>
+
+      <!-- Golf details -->
+      <div class="detail-fields" id="fields-golf">
+        <p class="section-title">Golf Details <span style="color:var(--muted);font-weight:400">(optional)</span></p>
+        <div class="field-group full">
+          <label class="field-label">Course Name / Location</label>
+          <input class="field-input" id="golf-course" placeholder="Pelican's Nest Golf Club, Bonita Springs" />
+        </div>
+      </div>
+
+      <!-- Lifestyle details -->
+      <div class="detail-fields" id="fields-lifestyle">
+        <p class="section-title">Lifestyle Context <span style="color:var(--muted);font-weight:400">(optional)</span></p>
+        <div class="field-group full">
+          <label class="field-label">Description / Theme</label>
+          <textarea class="field-input" id="life-desc" placeholder="Sunset boat ride on the Gulf, downtown Naples dinner, waterfront lifestyle..."></textarea>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="processBtn" disabled>Select a video to continue</button>
+    </div>
+  </div>
+
+  <!-- ── Phase 2: Processing ─────────────────────────────────────── -->
+  <div id="phase-processing" class="phase">
+    <div class="card processing-card">
+      <h2>Processing your video</h2>
+      <p class="sub">This takes 2–5 minutes depending on length. Grab a coffee ☕</p>
+
+      <ul class="steps-list" id="stepsList">
+        <li id="step-upload"><span class="step-icon pending" id="si-upload">1</span> Uploading video</li>
+        <li id="step-audio"><span class="step-icon pending" id="si-audio">2</span> Extracting audio</li>
+        <li id="step-transcribe"><span class="step-icon pending" id="si-transcribe">3</span> Transcribing speech with Whisper</li>
+        <li id="step-video"><span class="step-icon pending" id="si-video">4</span> Encoding 3 platform formats + subtitles</li>
+        <li id="step-copy"><span class="step-icon pending" id="si-copy">5</span> Generating captions &amp; hashtags with AI</li>
+      </ul>
+
+      <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+      <p class="progress-label" id="progressLabel">Starting…</p>
+    </div>
+  </div>
+
+  <!-- ── Phase 3: Review & Post ──────────────────────────────────── -->
+  <div id="phase-review" class="phase">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+        <h2 style="margin:0; font-size:1.25rem;">Review &amp; Post</h2>
+        <button class="btn-secondary" id="startOverBtn">↩ Start over</button>
+      </div>
+
+      <div class="review-grid">
+        <!-- Left: preview + transcript + downloads -->
+        <div class="video-preview-col">
+          <video id="videoPlayer" controls playsinline></video>
+          <p class="video-label">9:16 preview (TikTok / Reels / Shorts)</p>
+
+          <button class="transcript-toggle" id="transcriptToggle">
+            📝 View transcript <span id="transcriptArrow">▼</span>
+          </button>
+          <div class="transcript-body" id="transcriptBody"></div>
+
+          <div class="download-links" id="downloadLinks"></div>
+        </div>
+
+        <!-- Right: platform tabs + post controls -->
+        <div>
+          <div class="platform-tabs" id="platformTabs">
+            <button class="ptab active" data-tab="tiktok">TikTok</button>
+            <button class="ptab" data-tab="instagram_reels">IG Reels</button>
+            <button class="ptab" data-tab="instagram_feed">IG Feed</button>
+            <button class="ptab" data-tab="youtube">YouTube</button>
+            <button class="ptab" data-tab="facebook">Facebook</button>
+          </div>
+
+          <!-- TikTok -->
+          <div class="ptab-content active" id="tab-tiktok">
+            <div class="copy-row"><p class="section-title">Caption</p><button class="copy-btn" onclick="copyField('tiktok-caption')">Copy</button></div>
+            <textarea class="field-input" id="tiktok-caption" rows="4"></textarea>
+            <div class="copy-row" style="margin-top:14px;"><p class="section-title">Hashtags</p><button class="copy-btn" onclick="copyHashtags('tiktok')">Copy</button></div>
+            <div class="hashtag-wrap" id="tiktok-hashtags"></div>
+          </div>
+
+          <!-- Instagram Reels -->
+          <div class="ptab-content" id="tab-instagram_reels">
+            <div class="copy-row"><p class="section-title">Caption</p><button class="copy-btn" onclick="copyField('reels-caption')">Copy</button></div>
+            <textarea class="field-input" id="reels-caption" rows="4"></textarea>
+            <div class="copy-row" style="margin-top:14px;"><p class="section-title">Hashtags</p><button class="copy-btn" onclick="copyHashtags('reels')">Copy</button></div>
+            <div class="hashtag-wrap" id="reels-hashtags"></div>
+          </div>
+
+          <!-- Instagram Feed -->
+          <div class="ptab-content" id="tab-instagram_feed">
+            <div class="copy-row"><p class="section-title">Caption</p><button class="copy-btn" onclick="copyField('feed-caption')">Copy</button></div>
+            <textarea class="field-input" id="feed-caption" rows="5"></textarea>
+            <div class="copy-row" style="margin-top:14px;"><p class="section-title">Hashtags</p><button class="copy-btn" onclick="copyHashtags('feed')">Copy</button></div>
+            <div class="hashtag-wrap" id="feed-hashtags"></div>
+          </div>
+
+          <!-- YouTube -->
+          <div class="ptab-content" id="tab-youtube">
+            <div class="copy-row"><p class="section-title">Title</p><button class="copy-btn" onclick="copyField('yt-title')">Copy</button></div>
+            <input class="field-input" id="yt-title" />
+            <div class="copy-row" style="margin-top:14px;"><p class="section-title">Description</p><button class="copy-btn" onclick="copyField('yt-desc')">Copy</button></div>
+            <textarea class="field-input" id="yt-desc" rows="5"></textarea>
+            <div class="copy-row" style="margin-top:14px;"><p class="section-title">Tags</p><button class="copy-btn" onclick="copyYtTags()">Copy</button></div>
+            <div class="hashtag-wrap" id="yt-tags"></div>
+          </div>
+
+          <!-- Facebook -->
+          <div class="ptab-content" id="tab-facebook">
+            <div class="copy-row"><p class="section-title">Post Caption</p><button class="copy-btn" onclick="copyField('fb-caption')">Copy</button></div>
+            <textarea class="field-input" id="fb-caption" rows="5"></textarea>
+          </div>
+
+          <!-- Post controls -->
+          <div class="post-panel">
+            <p class="section-title">Post to:</p>
+            <div class="platform-toggles">
+              <label class="platform-toggle"><input type="checkbox" value="tiktok" /><span class="pt-dot tiktok"></span> TikTok</label>
+              <label class="platform-toggle"><input type="checkbox" value="instagram_reels" checked /><span class="pt-dot ig"></span> IG Reels</label>
+              <label class="platform-toggle"><input type="checkbox" value="instagram_feed" /><span class="pt-dot ig"></span> IG Feed</label>
+              <label class="platform-toggle"><input type="checkbox" value="youtube" /><span class="pt-dot yt"></span> YouTube Shorts</label>
+              <label class="platform-toggle"><input type="checkbox" value="facebook" checked /><span class="pt-dot fb"></span> Facebook</label>
+            </div>
+            <button class="btn-primary" id="postBtn" style="margin-top:0;">Post Now</button>
+            <div class="post-results" id="postResults"></div>
+            <div class="note-box" id="apiNote" hidden>
+              ⚠️ Platform API keys not configured. Add them to your .env file to enable auto-posting. You can still download and post manually.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Phase 4: Error ──────────────────────────────────────────── -->
+  <div id="phase-error" class="phase">
+    <div class="card error-card">
+      <div class="error-icon">⚠️</div>
+      <h2>Processing failed</h2>
+      <p style="color:var(--muted)">See the error below. Make sure ffmpeg is installed.</p>
+      <pre id="errorMessage"></pre>
+      <button class="btn-primary" id="retryBtn" style="max-width:240px;margin:20px auto 0;">↩ Try again</button>
+    </div>
+  </div>
+
+</div><!-- /social-shell -->
+
+<script>
+  // ── State ────────────────────────────────────────────────────────────
+  let currentJobId = null;
+  let pollTimer = null;
+  let jobResult = null;
+  let selectedFile = null;
+
+  // ── DOM refs ─────────────────────────────────────────────────────────
+  const dropZone = document.getElementById('dropZone');
+  const videoInput = document.getElementById('videoInput');
+  const fileName = document.getElementById('fileName');
+  const dzIcon = document.getElementById('dzIcon');
+  const processBtn = document.getElementById('processBtn');
+
+  // ── File selection ───────────────────────────────────────────────────
+  videoInput.addEventListener('change', () => {
+    if (videoInput.files[0]) setFile(videoInput.files[0]);
+  });
+  dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('video/')) setFile(file);
+  });
+
+  function setFile(file) {
+    selectedFile = file;
+    dropZone.classList.add('has-file');
+    fileName.hidden = false;
+    fileName.textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)`;
+    dzIcon.textContent = '✅';
+    processBtn.disabled = false;
+    processBtn.textContent = 'Process Video →';
+  }
+
+  // ── Content type switching ───────────────────────────────────────────
+  document.querySelectorAll('input[name="contentType"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      document.querySelectorAll('.detail-fields').forEach((f) => f.classList.remove('visible'));
+      document.getElementById(`fields-${radio.value}`)?.classList.add('visible');
+    });
+  });
+
+  // ── Start processing ─────────────────────────────────────────────────
+  processBtn.addEventListener('click', async () => {
+    if (!selectedFile) return;
+    const contentType = document.querySelector('input[name="contentType"]:checked')?.value || 'property';
+    const details = gatherDetails(contentType);
+    showPhase('processing');
+    setStep('upload', 'active');
+    await uploadAndProcess(selectedFile, contentType, details);
+  });
+
+  function gatherDetails(contentType) {
+    if (contentType === 'property') {
+      return {
+        address: document.getElementById('prop-address').value.trim(),
+        price: document.getElementById('prop-price').value.trim(),
+        beds: document.getElementById('prop-beds').value.trim(),
+        baths: document.getElementById('prop-baths').value.trim(),
+        features: document.getElementById('prop-features').value.trim(),
+      };
+    }
+    if (contentType === 'golf') return { course: document.getElementById('golf-course').value.trim() };
+    return { description: document.getElementById('life-desc').value.trim() };
+  }
+
+  async function uploadAndProcess(file, contentType, details) {
+    return new Promise((resolve) => {
+      const xhr = new XMLHttpRequest();
+      let lastLoaded = 0;
+
+      xhr.upload.addEventListener('progress', (e) => {
+        if (!e.lengthComputable) return;
+        const pct = Math.round((e.loaded / e.total) * 100);
+        setStep('upload', pct === 100 ? 'done' : 'active');
+        setProgress(Math.round((e.loaded / e.total) * 8), `Uploading… ${pct}%`);
+      });
+
+      xhr.addEventListener('load', () => {
+        if (xhr.status === 200) {
+          const { jobId } = JSON.parse(xhr.responseText);
+          currentJobId = jobId;
+          setStep('upload', 'done');
+          setStep('audio', 'active');
+          pollStatus(jobId, resolve);
+        } else {
+          showError(xhr.responseText || `Upload failed (${xhr.status})`);
+          resolve();
+        }
+      });
+      xhr.addEventListener('error', () => { showError('Network error during upload'); resolve(); });
+
+      xhr.open('POST', '/api/social/upload');
+      xhr.setRequestHeader('X-Content-Type', contentType);
+      xhr.setRequestHeader('X-Details', JSON.stringify(details));
+      xhr.send(file);
+    });
+  }
+
+  function pollStatus(jobId, done) {
+    pollTimer = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/social/status/${jobId}`);
+        const job = await res.json();
+        syncProgress(job);
+        if (job.status === 'done') {
+          clearInterval(pollTimer);
+          jobResult = job.result;
+          showReview(jobId, job.result);
+          done();
+        } else if (job.status === 'error') {
+          clearInterval(pollTimer);
+          showError(job.error || 'Unknown processing error');
+          done();
+        }
+      } catch { /* transient — keep polling */ }
+    }, 1500);
+  }
+
+  function syncProgress(job) {
+    const stepMap = {
+      'extracting-audio':   [['upload','done'], ['audio','active']],
+      'transcribing':       [['audio','done'], ['transcribe','active']],
+      'generating-subtitles': [['audio','done'], ['transcribe','active']],
+      'processing-vertical':  [['transcribe','done'], ['video','active']],
+      'processing-square':    [['transcribe','done'], ['video','active']],
+      'processing-horizontal':[['transcribe','done'], ['video','active']],
+      'generating-copy':    [['video','done'], ['copy','active']],
+      'complete':           [['copy','done']],
+    };
+    const updates = stepMap[job.step] || [];
+    updates.forEach(([step, state]) => setStep(step, state));
+    setProgress(job.progress || 0, stepLabel(job.step));
+  }
+
+  function stepLabel(step) {
+    const labels = {
+      'extracting-audio': 'Extracting audio track…',
+      'transcribing': 'Transcribing speech with Whisper…',
+      'generating-subtitles': 'Generating subtitles…',
+      'processing-vertical': 'Encoding 9:16 vertical format…',
+      'processing-square': 'Encoding 1:1 square format…',
+      'processing-horizontal': 'Encoding 16:9 horizontal format…',
+      'generating-copy': 'Writing captions and hashtags with AI…',
+      'complete': 'Done!',
+    };
+    return labels[step] || step;
+  }
+
+  // ── Review ───────────────────────────────────────────────────────────
+  function showReview(jobId, result) {
+    showPhase('review');
+
+    // Video preview
+    document.getElementById('videoPlayer').src = `/api/social/files/${jobId}/vertical.mp4`;
+
+    // Transcript
+    const tb = document.getElementById('transcriptBody');
+    tb.textContent = result.transcript || '(No transcript — check OPENAI_API_KEY in .env)';
+
+    // Download links
+    const dl = document.getElementById('downloadLinks');
+    dl.innerHTML = [
+      ['vertical.mp4', '⬇ 9:16 (TikTok / Reels / Shorts)'],
+      ['square.mp4',   '⬇ 1:1 (Instagram Feed)'],
+      ['horizontal.mp4', '⬇ 16:9 (YouTube / Facebook)'],
+    ].map(([f, label]) =>
+      `<a href="/api/social/files/${jobId}/${f}" download class="btn-secondary">${label}</a>`
+    ).join('');
+
+    // Populate platform tabs
+    const copy = result.copy || {};
+    fillTab('tiktok-caption', 'tiktok-hashtags', copy.tiktok?.caption, copy.tiktok?.hashtags);
+    fillTab('reels-caption', 'reels-hashtags', copy.instagram_reels?.caption, copy.instagram_reels?.hashtags);
+    fillTab('feed-caption', 'feed-hashtags', copy.instagram_feed?.caption, copy.instagram_feed?.hashtags);
+    document.getElementById('yt-title').value = copy.youtube?.title || '';
+    document.getElementById('yt-desc').value = copy.youtube?.description || '';
+    fillChips('yt-tags', copy.youtube?.tags || []);
+    document.getElementById('fb-caption').value = copy.facebook?.caption || '';
+
+    // Warn if no API keys
+    const hasApiKeys = hasSomeApiKeys();
+    document.getElementById('apiNote').hidden = hasApiKeys;
+  }
+
+  function fillTab(captionId, hashtagId, caption, hashtags) {
+    document.getElementById(captionId).value = caption || '';
+    fillChips(hashtagId, hashtags || []);
+  }
+
+  function fillChips(containerId, items) {
+    const el = document.getElementById(containerId);
+    el.innerHTML = items.map((t) => `<span class="hashtag-chip">${t}</span>`).join('');
+  }
+
+  // ── Platform tabs ────────────────────────────────────────────────────
+  document.getElementById('platformTabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.ptab');
+    if (!btn) return;
+    document.querySelectorAll('.ptab').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.ptab-content').forEach((c) => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(`tab-${btn.dataset.tab}`)?.classList.add('active');
+  });
+
+  // ── Transcript toggle ────────────────────────────────────────────────
+  document.getElementById('transcriptToggle').addEventListener('click', () => {
+    const body = document.getElementById('transcriptBody');
+    const arrow = document.getElementById('transcriptArrow');
+    body.classList.toggle('open');
+    arrow.textContent = body.classList.contains('open') ? '▲' : '▼';
+  });
+
+  // ── Posting ──────────────────────────────────────────────────────────
+  document.getElementById('postBtn').addEventListener('click', async () => {
+    if (!currentJobId) return;
+    const platforms = [...document.querySelectorAll('.platform-toggles input:checked')].map((i) => i.value);
+    if (!platforms.length) { alert('Select at least one platform'); return; }
+
+    document.getElementById('postBtn').disabled = true;
+    document.getElementById('postBtn').textContent = 'Posting…';
+    document.getElementById('postResults').innerHTML = platforms.map((p) =>
+      `<div class="post-result-row pending" id="pr-${p}">⏳ ${platformName(p)} — posting…</div>`
+    ).join('');
+
+    const payload = {
+      jobId: currentJobId,
+      platforms,
+      captions: {
+        tiktok: document.getElementById('tiktok-caption').value,
+        instagram_reels: document.getElementById('reels-caption').value,
+        instagram_feed: document.getElementById('feed-caption').value,
+        youtube: { title: document.getElementById('yt-title').value, description: document.getElementById('yt-desc').value },
+        facebook: document.getElementById('fb-caption').value,
+      },
+    };
+
+    const res = await fetch('/api/social/post', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+
+    document.getElementById('postResults').innerHTML = '';
+    (data.results || []).forEach((r) => {
+      const row = document.createElement('div');
+      row.className = `post-result-row ${r.success ? 'success' : 'error'}`;
+      row.textContent = r.success
+        ? `✅ ${platformName(r.platform)} — posted`
+        : `❌ ${platformName(r.platform)} — ${r.error}`;
+      document.getElementById('postResults').appendChild(row);
+    });
+
+    document.getElementById('postBtn').disabled = false;
+    document.getElementById('postBtn').textContent = 'Post Now';
+  });
+
+  function platformName(p) {
+    return { tiktok: 'TikTok', instagram_reels: 'Instagram Reels', instagram_feed: 'Instagram Feed', youtube: 'YouTube', facebook: 'Facebook' }[p] || p;
+  }
+
+  function hasSomeApiKeys() {
+    // We can't check env vars from the browser, but the server will set a flag
+    // The note is shown by default; server hides it via apiNote flag in job result
+    return false;
+  }
+
+  // ── Clipboard helpers ────────────────────────────────────────────────
+  function copyField(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    navigator.clipboard.writeText(el.value || el.textContent || '').then(() => toast('Copied!'));
+  }
+
+  function copyHashtags(platform) {
+    const idMap = { tiktok: 'tiktok-hashtags', reels: 'reels-hashtags', feed: 'feed-hashtags' };
+    const el = document.getElementById(idMap[platform]);
+    if (!el) return;
+    const text = [...el.querySelectorAll('.hashtag-chip')].map((c) => c.textContent).join(' ');
+    navigator.clipboard.writeText(text).then(() => toast('Hashtags copied!'));
+  }
+
+  function copyYtTags() {
+    const el = document.getElementById('yt-tags');
+    const text = [...el.querySelectorAll('.hashtag-chip')].map((c) => c.textContent).join(', ');
+    navigator.clipboard.writeText(text).then(() => toast('Tags copied!'));
+  }
+
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.textContent = msg;
+    Object.assign(t.style, { position:'fixed', bottom:'24px', right:'24px', background:'var(--accent)', color:'#fff', padding:'10px 18px', borderRadius:'8px', fontWeight:'700', fontSize:'0.875rem', zIndex:'9999', opacity:'1', transition:'opacity 0.4s' });
+    document.body.appendChild(t);
+    setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 400); }, 1800);
+  }
+
+  // ── Utility ──────────────────────────────────────────────────────────
+  function showPhase(name) {
+    document.querySelectorAll('.phase').forEach((p) => p.classList.remove('active'));
+    document.getElementById(`phase-${name}`)?.classList.add('active');
+  }
+
+  function setStep(step, state) {
+    const el = document.getElementById(`si-${step}`);
+    if (!el) return;
+    el.className = `step-icon ${state}`;
+    el.textContent = state === 'done' ? '✓' : el.textContent;
+  }
+
+  function setProgress(pct, label) {
+    document.getElementById('progressFill').style.width = `${Math.max(pct, 0)}%`;
+    document.getElementById('progressLabel').textContent = label || '';
+  }
+
+  function showError(msg) {
+    showPhase('error');
+    document.getElementById('errorMessage').textContent = msg;
+  }
+
+  document.getElementById('retryBtn').addEventListener('click', () => { location.reload(); });
+  document.getElementById('startOverBtn').addEventListener('click', () => { location.reload(); });
+</script>
+</body>
+</html>

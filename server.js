@@ -8,11 +8,17 @@ const port = Number(process.env.PORT || 4173);
 
 loadDotEnv(path.join(rootDir, ".env"));
 
+const pipeline = require("./social-pipeline");
+const poster = require("./social-poster");
+
 const mimeTypes = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".mp4": "video/mp4",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
 };
 
 const samplePublicAuctions = [
@@ -226,6 +232,31 @@ http
         return;
       }
 
+      // ── Social media automation routes ──────────────────────────────
+      if (url.pathname === "/api/social/upload" && request.method === "POST") {
+        await handleSocialUpload(request, response);
+        return;
+      }
+
+      const statusMatch = url.pathname.match(/^\/api\/social\/status\/([a-zA-Z0-9-]+)$/);
+      if (statusMatch) {
+        const job = pipeline.getJob(statusMatch[1]);
+        sendJson(response, job ? 200 : 404, job || { error: "Job not found" });
+        return;
+      }
+
+      const fileMatch = url.pathname.match(/^\/api\/social\/files\/([a-zA-Z0-9-]+)\/([a-zA-Z0-9._-]+)$/);
+      if (fileMatch) {
+        serveSocialFile(fileMatch[1], fileMatch[2], response);
+        return;
+      }
+
+      if (url.pathname === "/api/social/post" && request.method === "POST") {
+        await handleSocialPost(request, response);
+        return;
+      }
+      // ────────────────────────────────────────────────────────────────
+
       if (url.pathname === "/api/leads") {
         const leads = await fetchStellarLeads(url.searchParams);
         sendJson(response, 200, {
@@ -249,6 +280,117 @@ http
   .listen(port, () => {
     console.log(`Real Estate Lead Finder running at http://localhost:${port}`);
   });
+
+async function handleSocialUpload(request, response) {
+  const jobId = pipeline.createJob();
+  const jobDir = path.join(pipeline.TEMP_DIR, jobId);
+  fs.mkdirSync(jobDir, { recursive: true });
+  const inputPath = path.join(jobDir, "input.mp4");
+
+  const contentType = request.headers["x-content-type"] || "property";
+  let details = {};
+  try { details = JSON.parse(request.headers["x-details"] || "{}"); } catch {}
+
+  pipeline.updateJob(jobId, { status: "processing", step: "uploading", progress: 2 });
+
+  try {
+    await streamToFile(request, inputPath);
+    pipeline.updateJob(jobId, { step: "queued", progress: 8 });
+    setImmediate(() => pipeline.processVideo(jobId, inputPath, contentType, details).catch(console.error));
+    sendJson(response, 200, { jobId });
+  } catch (err) {
+    pipeline.updateJob(jobId, { status: "error", error: err.message });
+    sendJson(response, 500, { error: err.message });
+  }
+}
+
+function streamToFile(readable, filePath) {
+  return new Promise((resolve, reject) => {
+    const write = fs.createWriteStream(filePath);
+    readable.pipe(write);
+    write.on("finish", resolve);
+    write.on("error", reject);
+    readable.on("error", reject);
+  });
+}
+
+function serveSocialFile(jobId, filename, response) {
+  if (!/^[a-zA-Z0-9._-]+$/.test(filename)) { sendJson(response, 400, { error: "Invalid filename" }); return; }
+  const filePath = path.join(pipeline.TEMP_DIR, jobId, filename);
+  const safeTempDir = pipeline.TEMP_DIR;
+  if (!filePath.startsWith(safeTempDir)) { sendJson(response, 403, { error: "Forbidden" }); return; }
+
+  fs.stat(filePath, (err, stat) => {
+    if (err) { sendJson(response, 404, { error: "File not found" }); return; }
+    const ext = path.extname(filename);
+    const mime = mimeTypes[ext] || "application/octet-stream";
+    response.writeHead(200, {
+      "Content-Type": mime,
+      "Content-Length": stat.size,
+      "Accept-Ranges": "bytes",
+    });
+    fs.createReadStream(filePath).pipe(response);
+  });
+}
+
+async function handleSocialPost(request, response) {
+  const body = await readBody(request);
+  let payload;
+  try { payload = JSON.parse(body); } catch { sendJson(response, 400, { error: "Invalid JSON" }); return; }
+
+  const { jobId, platforms = [], captions = {} } = payload;
+  if (!jobId || !platforms.length) { sendJson(response, 400, { error: "jobId and platforms required" }); return; }
+
+  const job = pipeline.getJob(jobId);
+  if (!job || job.status !== "done") { sendJson(response, 400, { error: "Job not ready" }); return; }
+
+  const formats = job.result.formats;
+  const jobDir = path.join(pipeline.TEMP_DIR, jobId);
+
+  const results = await Promise.all(platforms.map(async (platform) => {
+    try {
+      let result;
+      switch (platform) {
+        case "tiktok":
+          result = await poster.postToTikTok(path.join(jobDir, formats.vertical), captions.tiktok || "");
+          break;
+        case "instagram_reels":
+          result = await poster.postToInstagram(path.join(jobDir, formats.vertical), captions.instagram_reels || "", "reels");
+          break;
+        case "instagram_feed":
+          result = await poster.postToInstagram(path.join(jobDir, formats.square), captions.instagram_feed || "", "feed");
+          break;
+        case "youtube":
+          result = await poster.postToYouTube(
+            path.join(jobDir, formats.vertical),
+            captions.youtube?.title || "Florida Lifestyle",
+            captions.youtube?.description || "",
+            [],
+          );
+          break;
+        case "facebook":
+          result = await poster.postToFacebook(path.join(jobDir, formats.horizontal), captions.facebook || "");
+          break;
+        default:
+          throw new Error(`Unknown platform: ${platform}`);
+      }
+      return { platform, success: true, result };
+    } catch (err) {
+      return { platform, success: false, error: err.message };
+    }
+  }));
+
+  sendJson(response, 200, { results });
+}
+
+function readBody(request) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    request.on("data", (chunk) => { body += chunk; });
+    request.on("end", () => resolve(body));
+    request.on("error", reject);
+  });
+}
 
 function getHealthPayload() {
   return {
