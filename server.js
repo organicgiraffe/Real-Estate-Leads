@@ -233,6 +233,31 @@ http
       }
 
       // ── Social media automation routes ──────────────────────────────
+
+      // Create job (multi-clip flow step 1)
+      if (url.pathname === "/api/social/job" && request.method === "POST") {
+        const jobId = pipeline.createJob();
+        const jobDir = path.join(pipeline.TEMP_DIR, jobId);
+        fs.mkdirSync(jobDir, { recursive: true });
+        sendJson(response, 200, { jobId });
+        return;
+      }
+
+      // Upload a single clip into an existing job (multi-clip flow step 2)
+      const clipMatch = url.pathname.match(/^\/api\/social\/clip\/([a-zA-Z0-9-]+)\/(\d+)$/);
+      if (clipMatch && request.method === "POST") {
+        await handleClipUpload(clipMatch[1], Number(clipMatch[2]), request, response);
+        return;
+      }
+
+      // Start processing once all clips are uploaded (multi-clip flow step 3)
+      const processMatch = url.pathname.match(/^\/api\/social\/process\/([a-zA-Z0-9-]+)$/);
+      if (processMatch && request.method === "POST") {
+        await handleStartProcess(processMatch[1], request, response);
+        return;
+      }
+
+      // Single-file legacy upload (kept for compatibility)
       if (url.pathname === "/api/social/upload" && request.method === "POST") {
         await handleSocialUpload(request, response);
         return;
@@ -280,6 +305,47 @@ http
   .listen(port, () => {
     console.log(`Real Estate Lead Finder running at http://localhost:${port}`);
   });
+
+async function handleClipUpload(jobId, index, request, response) {
+  const job = pipeline.getJob(jobId);
+  if (!job) { sendJson(response, 404, { error: "Job not found" }); return; }
+
+  const jobDir = path.join(pipeline.TEMP_DIR, jobId);
+  const clipPath = path.join(jobDir, `clip-${index}.mp4`);
+
+  try {
+    await streamToFile(request, clipPath);
+    sendJson(response, 200, { ok: true, index });
+  } catch (err) {
+    sendJson(response, 500, { error: err.message });
+  }
+}
+
+async function handleStartProcess(jobId, request, response) {
+  const job = pipeline.getJob(jobId);
+  if (!job) { sendJson(response, 404, { error: "Job not found" }); return; }
+
+  const body = await readBody(request);
+  let payload;
+  try { payload = JSON.parse(body); } catch { sendJson(response, 400, { error: "Invalid JSON" }); return; }
+
+  const { contentType = "property", details = {}, clipCount = 1, clipOrder } = payload;
+  const jobDir = path.join(pipeline.TEMP_DIR, jobId);
+
+  // Resolve clip paths in the requested order
+  const order = clipOrder || Array.from({ length: clipCount }, (_, i) => i);
+  const clipPaths = order.map((i) => path.join(jobDir, `clip-${i}.mp4`));
+
+  const missing = clipPaths.filter((p) => !fs.existsSync(p));
+  if (missing.length) {
+    sendJson(response, 400, { error: `Missing clips: ${missing.map((p) => path.basename(p)).join(", ")}` });
+    return;
+  }
+
+  pipeline.updateJob(jobId, { status: "processing", step: "queued", progress: 2 });
+  setImmediate(() => pipeline.processVideo(jobId, clipPaths, contentType, details).catch(console.error));
+  sendJson(response, 200, { ok: true });
+}
 
 async function handleSocialUpload(request, response) {
   const jobId = pipeline.createJob();

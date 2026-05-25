@@ -58,9 +58,45 @@
     .drop-zone .dz-icon { font-size: 2.5rem; margin-bottom: 12px; }
     .drop-zone h3 { margin: 0 0 6px; font-size: 1.125rem; color: var(--ink-strong); }
     .drop-zone p { margin: 0; font-size: 0.875rem; color: var(--muted); }
-    .drop-zone.has-file { border-color: var(--accent); background: var(--accent-soft); }
-    .drop-zone.has-file .dz-icon::after { content: ' ✓'; font-size: 1rem; color: var(--accent); }
-    .file-name { margin-top: 10px; font-size: 0.8125rem; font-weight: 600; color: var(--accent); }
+    /* ── Clip list ─────────────────────────────────────────────────────── */
+    .clip-list { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .clip-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 12px; background: var(--soft); border: 1px solid var(--line);
+      border-radius: 10px; cursor: grab; transition: border-color 0.15s, box-shadow 0.15s;
+      user-select: none;
+    }
+    .clip-item.drag-over { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .clip-item.dragging { opacity: 0.4; }
+    .clip-drag-handle { color: var(--muted); font-size: 1.1rem; cursor: grab; flex-shrink: 0; }
+    .clip-thumb {
+      width: 64px; height: 36px; border-radius: 6px; object-fit: cover;
+      background: var(--line); flex-shrink: 0; display: block;
+    }
+    .clip-info { flex: 1; min-width: 0; }
+    .clip-name { font-size: 0.8125rem; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .clip-meta { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .clip-progress-track { height: 3px; background: var(--line); border-radius: 99px; margin-top: 5px; overflow: hidden; }
+    .clip-progress-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.2s; width: 0%; }
+    .clip-status { font-size: 0.75rem; font-weight: 600; flex-shrink: 0; }
+    .clip-status.uploading { color: var(--gold); }
+    .clip-status.done { color: var(--accent); }
+    .clip-status.error { color: #dc2626; }
+    .clip-remove {
+      background: none; border: none; cursor: pointer; color: var(--muted);
+      font-size: 1.1rem; padding: 2px 4px; border-radius: 4px; flex-shrink: 0;
+      transition: color 0.15s, background 0.15s;
+    }
+    .clip-remove:hover { color: #dc2626; background: #fef2f2; }
+    .add-more-btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; padding: 10px; border: 1.5px dashed var(--line-strong);
+      border-radius: 10px; background: none; color: var(--muted);
+      font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: all 0.15s;
+      position: relative;
+    }
+    .add-more-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .add-more-btn input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 
     /* ── Content type grid ─────────────────────────────────────────────── */
     .type-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 24px 0; }
@@ -236,11 +272,22 @@
     <div class="card">
 
       <div class="drop-zone" id="dropZone">
-        <input type="file" id="videoInput" accept="video/*" />
-        <div class="dz-icon" id="dzIcon">🎬</div>
-        <h3>Drop your raw video here</h3>
-        <p>or click to browse · MP4, MOV, AVI, MKV</p>
-        <div class="file-name" id="fileName" hidden></div>
+        <input type="file" id="videoInput" accept="video/*" multiple />
+        <div class="dz-icon">🎬</div>
+        <h3>Drop your video clips here</h3>
+        <p>or click to browse · MP4, MOV, AVI, MKV · multiple files OK</p>
+      </div>
+
+      <!-- Clip list (shown once files are selected) -->
+      <div id="clipListWrap" hidden>
+        <p class="section-title" style="margin-top:20px;">
+          Clips — <span style="font-weight:400;color:var(--muted)">drag to reorder</span>
+        </p>
+        <div class="clip-list" id="clipList"></div>
+        <button class="add-more-btn" style="margin-top:8px;" id="addMoreBtn">
+          <input type="file" id="addMoreInput" accept="video/*" multiple />
+          + Add more clips
+        </button>
       </div>
 
       <div style="margin-top: 28px;">
@@ -322,11 +369,12 @@
       <p class="sub">This takes 2–5 minutes depending on length. Grab a coffee ☕</p>
 
       <ul class="steps-list" id="stepsList">
-        <li id="step-upload"><span class="step-icon pending" id="si-upload">1</span> Uploading video</li>
-        <li id="step-audio"><span class="step-icon pending" id="si-audio">2</span> Extracting audio</li>
-        <li id="step-transcribe"><span class="step-icon pending" id="si-transcribe">3</span> Transcribing speech with Whisper</li>
-        <li id="step-video"><span class="step-icon pending" id="si-video">4</span> Encoding 3 platform formats + subtitles</li>
-        <li id="step-copy"><span class="step-icon pending" id="si-copy">5</span> Generating captions &amp; hashtags with AI</li>
+        <li id="step-upload"><span class="step-icon pending" id="si-upload">1</span> <span id="step-upload-label">Uploading clips</span></li>
+        <li id="step-combine"><span class="step-icon pending" id="si-combine">2</span> Combining clips</li>
+        <li id="step-audio"><span class="step-icon pending" id="si-audio">3</span> Extracting audio</li>
+        <li id="step-transcribe"><span class="step-icon pending" id="si-transcribe">4</span> Transcribing speech with Whisper</li>
+        <li id="step-video"><span class="step-icon pending" id="si-video">5</span> Encoding 3 platform formats + subtitles</li>
+        <li id="step-copy"><span class="step-icon pending" id="si-copy">6</span> Generating captions &amp; hashtags with AI</li>
       </ul>
 
       <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
@@ -445,36 +493,125 @@
   let currentJobId = null;
   let pollTimer = null;
   let jobResult = null;
-  let selectedFile = null;
+
+  // clips = [{ file, name, size, duration, thumb, index }]
+  // index is the clip-N.mp4 slot on the server
+  let clips = [];
+  let dragSrc = null;
 
   // ── DOM refs ─────────────────────────────────────────────────────────
   const dropZone = document.getElementById('dropZone');
   const videoInput = document.getElementById('videoInput');
-  const fileName = document.getElementById('fileName');
-  const dzIcon = document.getElementById('dzIcon');
+  const clipListWrap = document.getElementById('clipListWrap');
+  const clipListEl = document.getElementById('clipList');
   const processBtn = document.getElementById('processBtn');
 
   // ── File selection ───────────────────────────────────────────────────
-  videoInput.addEventListener('change', () => {
-    if (videoInput.files[0]) setFile(videoInput.files[0]);
-  });
+  videoInput.addEventListener('change', () => addFiles(videoInput.files));
+  document.getElementById('addMoreInput').addEventListener('change', (e) => addFiles(e.target.files));
+
   dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
   dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
   dropZone.addEventListener('drop', (e) => {
     e.preventDefault();
     dropZone.classList.remove('dragover');
-    const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith('video/')) setFile(file);
+    const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('video/'));
+    if (files.length) addFiles(files);
   });
 
-  function setFile(file) {
-    selectedFile = file;
-    dropZone.classList.add('has-file');
-    fileName.hidden = false;
-    fileName.textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)`;
-    dzIcon.textContent = '✅';
-    processBtn.disabled = false;
-    processBtn.textContent = 'Process Video →';
+  function addFiles(fileList) {
+    const files = [...fileList].filter((f) => f.type.startsWith('video/'));
+    files.forEach((file) => {
+      const entry = { file, name: file.name, size: file.size, duration: null, thumb: null, index: clips.length };
+      clips.push(entry);
+      loadMeta(entry);
+    });
+    renderClipList();
+    updateProcessBtn();
+    if (clips.length > 0) {
+      dropZone.hidden = true;
+      clipListWrap.hidden = false;
+    }
+  }
+
+  function loadMeta(entry) {
+    const video = document.createElement('video');
+    const url = URL.createObjectURL(entry.file);
+    video.preload = 'metadata';
+    video.src = url;
+    video.addEventListener('loadedmetadata', () => {
+      entry.duration = video.duration;
+      video.currentTime = Math.min(1, video.duration * 0.1);
+    });
+    video.addEventListener('seeked', () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128; canvas.height = 72;
+      canvas.getContext('2d').drawImage(video, 0, 0, 128, 72);
+      entry.thumb = canvas.toDataURL('image/jpeg', 0.7);
+      URL.revokeObjectURL(url);
+      renderClipList();
+    }, { once: true });
+    video.load();
+  }
+
+  function renderClipList() {
+    clipListEl.innerHTML = '';
+    clips.forEach((clip, i) => {
+      const row = document.createElement('div');
+      row.className = 'clip-item';
+      row.draggable = true;
+      row.dataset.i = i;
+
+      row.innerHTML = `
+        <span class="clip-drag-handle" title="Drag to reorder">⠿</span>
+        ${clip.thumb
+          ? `<img class="clip-thumb" src="${clip.thumb}" alt="" />`
+          : `<div class="clip-thumb" style="display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:1.2rem;">🎬</div>`
+        }
+        <div class="clip-info">
+          <div class="clip-name">${clip.name}</div>
+          <div class="clip-meta">${fmtSize(clip.size)}${clip.duration != null ? ` · ${fmtDur(clip.duration)}` : ''}</div>
+          <div class="clip-progress-track"><div class="clip-progress-fill" id="cpf-${i}"></div></div>
+        </div>
+        <span class="clip-status" id="cs-${i}"></span>
+        <button class="clip-remove" title="Remove" data-i="${i}">✕</button>
+      `;
+
+      // Drag to reorder
+      row.addEventListener('dragstart', () => { dragSrc = i; row.classList.add('dragging'); });
+      row.addEventListener('dragend', () => { row.classList.remove('dragging'); dragSrc = null; renderClipList(); });
+      row.addEventListener('dragover', (e) => { e.preventDefault(); row.classList.add('drag-over'); });
+      row.addEventListener('dragleave', () => row.classList.remove('drag-over'));
+      row.addEventListener('drop', (e) => {
+        e.preventDefault();
+        row.classList.remove('drag-over');
+        if (dragSrc !== null && dragSrc !== i) {
+          const moved = clips.splice(dragSrc, 1)[0];
+          clips.splice(i, 0, moved);
+          dragSrc = null;
+          renderClipList();
+        }
+      });
+
+      row.querySelector('.clip-remove').addEventListener('click', () => {
+        clips.splice(i, 1);
+        renderClipList();
+        updateProcessBtn();
+        if (clips.length === 0) { dropZone.hidden = false; clipListWrap.hidden = true; }
+      });
+
+      clipListEl.appendChild(row);
+    });
+  }
+
+  function updateProcessBtn() {
+    if (clips.length === 0) {
+      processBtn.disabled = true;
+      processBtn.textContent = 'Select videos to continue';
+    } else {
+      processBtn.disabled = false;
+      processBtn.textContent = clips.length === 1 ? 'Process Video →' : `Combine & Process ${clips.length} Clips →`;
+    }
   }
 
   // ── Content type switching ───────────────────────────────────────────
@@ -487,12 +624,22 @@
 
   // ── Start processing ─────────────────────────────────────────────────
   processBtn.addEventListener('click', async () => {
-    if (!selectedFile) return;
+    if (!clips.length) return;
     const contentType = document.querySelector('input[name="contentType"]:checked')?.value || 'property';
     const details = gatherDetails(contentType);
+
+    document.getElementById('step-upload-label').textContent =
+      clips.length === 1 ? 'Uploading video' : `Uploading ${clips.length} clips`;
+
     showPhase('processing');
     setStep('upload', 'active');
-    await uploadAndProcess(selectedFile, contentType, details);
+
+    if (clips.length === 1) {
+      // Hide the "combining" step for single clip
+      document.getElementById('step-combine').hidden = true;
+    }
+
+    await runPipeline(contentType, details);
   });
 
   function gatherDetails(contentType) {
@@ -509,40 +656,75 @@
     return { description: document.getElementById('life-desc').value.trim() };
   }
 
-  async function uploadAndProcess(file, contentType, details) {
-    return new Promise((resolve) => {
+  async function runPipeline(contentType, details) {
+    // Step 1: create job
+    let jobId;
+    try {
+      const r = await fetch('/api/social/job', { method: 'POST' });
+      ({ jobId } = await r.json());
+      currentJobId = jobId;
+    } catch (e) { showError(`Failed to create job: ${e.message}`); return; }
+
+    // Step 2: upload each clip sequentially
+    for (let i = 0; i < clips.length; i++) {
+      const clip = clips[i];
+      setProgress(Math.round((i / clips.length) * 8), `Uploading clip ${i + 1} of ${clips.length}…`);
+      setClipStatus(i, 'uploading', 0);
+
+      try {
+        await uploadClip(jobId, i, clip.file, (pct) => setClipStatus(i, 'uploading', pct));
+        setClipStatus(i, 'done', 100);
+      } catch (e) {
+        setClipStatus(i, 'error', 0);
+        showError(`Failed to upload "${clip.name}": ${e.message}`);
+        return;
+      }
+    }
+
+    setStep('upload', 'done');
+    if (clips.length > 1) setStep('combine', 'active');
+    else setStep('combine', 'done');
+
+    // Step 3: start processing
+    try {
+      const r = await fetch(`/api/social/process/${jobId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contentType, details, clipCount: clips.length }),
+      });
+      if (!r.ok) { showError(await r.text()); return; }
+    } catch (e) { showError(`Failed to start processing: ${e.message}`); return; }
+
+    pollStatus(jobId);
+  }
+
+  function uploadClip(jobId, index, file, onProgress) {
+    return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      let lastLoaded = 0;
-
       xhr.upload.addEventListener('progress', (e) => {
-        if (!e.lengthComputable) return;
-        const pct = Math.round((e.loaded / e.total) * 100);
-        setStep('upload', pct === 100 ? 'done' : 'active');
-        setProgress(Math.round((e.loaded / e.total) * 8), `Uploading… ${pct}%`);
+        if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
       });
-
       xhr.addEventListener('load', () => {
-        if (xhr.status === 200) {
-          const { jobId } = JSON.parse(xhr.responseText);
-          currentJobId = jobId;
-          setStep('upload', 'done');
-          setStep('audio', 'active');
-          pollStatus(jobId, resolve);
-        } else {
-          showError(xhr.responseText || `Upload failed (${xhr.status})`);
-          resolve();
-        }
+        if (xhr.status === 200) resolve();
+        else reject(new Error(xhr.responseText || `HTTP ${xhr.status}`));
       });
-      xhr.addEventListener('error', () => { showError('Network error during upload'); resolve(); });
-
-      xhr.open('POST', '/api/social/upload');
-      xhr.setRequestHeader('X-Content-Type', contentType);
-      xhr.setRequestHeader('X-Details', JSON.stringify(details));
+      xhr.addEventListener('error', () => reject(new Error('Network error')));
+      xhr.open('POST', `/api/social/clip/${jobId}/${index}`);
       xhr.send(file);
     });
   }
 
-  function pollStatus(jobId, done) {
+  function setClipStatus(i, state, pct) {
+    const fill = document.getElementById(`cpf-${i}`);
+    const status = document.getElementById(`cs-${i}`);
+    if (fill) fill.style.width = `${pct}%`;
+    if (status) {
+      status.className = `clip-status ${state}`;
+      status.textContent = state === 'uploading' ? `${pct}%` : state === 'done' ? '✓ done' : '✗ error';
+    }
+  }
+
+  function pollStatus(jobId) {
     pollTimer = setInterval(async () => {
       try {
         const res = await fetch(`/api/social/status/${jobId}`);
@@ -552,19 +734,18 @@
           clearInterval(pollTimer);
           jobResult = job.result;
           showReview(jobId, job.result);
-          done();
         } else if (job.status === 'error') {
           clearInterval(pollTimer);
           showError(job.error || 'Unknown processing error');
-          done();
         }
-      } catch { /* transient — keep polling */ }
+      } catch { /* transient */ }
     }, 1500);
   }
 
   function syncProgress(job) {
     const stepMap = {
-      'extracting-audio':   [['upload','done'], ['audio','active']],
+      'combining-clips':    [['combine','active']],
+      'extracting-audio':   [['combine','done'], ['audio','active']],
       'transcribing':       [['audio','done'], ['transcribe','active']],
       'generating-subtitles': [['audio','done'], ['transcribe','active']],
       'processing-vertical':  [['transcribe','done'], ['video','active']],
@@ -573,13 +754,13 @@
       'generating-copy':    [['video','done'], ['copy','active']],
       'complete':           [['copy','done']],
     };
-    const updates = stepMap[job.step] || [];
-    updates.forEach(([step, state]) => setStep(step, state));
+    (stepMap[job.step] || []).forEach(([step, state]) => setStep(step, state));
     setProgress(job.progress || 0, stepLabel(job.step));
   }
 
   function stepLabel(step) {
-    const labels = {
+    return {
+      'combining-clips': 'Combining clips with ffmpeg…',
       'extracting-audio': 'Extracting audio track…',
       'transcribing': 'Transcribing speech with Whisper…',
       'generating-subtitles': 'Generating subtitles…',
@@ -588,8 +769,7 @@
       'processing-horizontal': 'Encoding 16:9 horizontal format…',
       'generating-copy': 'Writing captions and hashtags with AI…',
       'complete': 'Done!',
-    };
-    return labels[step] || step;
+    }[step] || step;
   }
 
   // ── Review ───────────────────────────────────────────────────────────
@@ -738,6 +918,18 @@
     Object.assign(t.style, { position:'fixed', bottom:'24px', right:'24px', background:'var(--accent)', color:'#fff', padding:'10px 18px', borderRadius:'8px', fontWeight:'700', fontSize:'0.875rem', zIndex:'9999', opacity:'1', transition:'opacity 0.4s' });
     document.body.appendChild(t);
     setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 400); }, 1800);
+  }
+
+  // ── Formatting helpers ───────────────────────────────────────────────
+  function fmtSize(bytes) {
+    if (bytes >= 1e9) return (bytes / 1e9).toFixed(1) + ' GB';
+    if (bytes >= 1e6) return (bytes / 1e6).toFixed(1) + ' MB';
+    return (bytes / 1e3).toFixed(0) + ' KB';
+  }
+  function fmtDur(s) {
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60);
+    return `${m}:${String(sec).padStart(2, '0')}`;
   }
 
   // ── Utility ──────────────────────────────────────────────────────────

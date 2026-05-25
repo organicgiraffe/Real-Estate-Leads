@@ -25,11 +25,39 @@ function getJob(jobId) {
   return jobs.get(jobId) || null;
 }
 
-async function processVideo(jobId, inputPath, contentType, details) {
+async function concatenateClips(clipPaths, outputPath) {
+  if (clipPaths.length === 1) {
+    fs.copyFileSync(clipPaths[0], outputPath);
+    return;
+  }
+  const inputs = clipPaths.flatMap((p) => ['-i', p]);
+  const filterInputs = clipPaths.map((_, i) => `[${i}:v][${i}:a]`).join('');
+  await runFfmpeg([
+    ...inputs,
+    '-filter_complex', `${filterInputs}concat=n=${clipPaths.length}:v=1:a=1[v][a]`,
+    '-map', '[v]', '-map', '[a]',
+    '-c:v', 'libx264', '-crf', '23', '-preset', 'fast',
+    '-c:a', 'aac',
+    '-y', outputPath,
+  ]);
+}
+
+// clipPaths: array of one or more clip paths in playback order
+async function processVideo(jobId, clipPaths, contentType, details) {
   const jobDir = path.join(TEMP_DIR, jobId);
   fs.mkdirSync(jobDir, { recursive: true });
 
   try {
+    // Concatenate if multiple clips were provided
+    const inputPath = path.join(jobDir, 'input.mp4');
+    if (Array.isArray(clipPaths) && clipPaths.length > 1) {
+      updateJob(jobId, { status: 'processing', step: 'combining-clips', progress: 5 });
+      await concatenateClips(clipPaths, inputPath);
+    } else {
+      const src = Array.isArray(clipPaths) ? clipPaths[0] : clipPaths;
+      if (src !== inputPath) fs.copyFileSync(src, inputPath);
+    }
+
     updateJob(jobId, { status: 'processing', step: 'extracting-audio', progress: 10 });
     const audioPath = path.join(jobDir, 'audio.m4a');
     await runFfmpeg([
